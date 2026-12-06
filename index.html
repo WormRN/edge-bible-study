@@ -1966,7 +1966,7 @@ a.translation-badge:hover { color: var(--accent); }
       </p>
 
       <label class="field-label" for="nameInput">What should I call you?</label>
-      <input type="text" id="nameInput" placeholder="Your first name" autocomplete="given-name">
+      <input type="text" id="nameInput" placeholder="Your first name" autocomplete="given-name" enterkeyhint="go">
 
       <div class="btn-row">
         <button class="btn btn-primary btn-block" onclick="completeWelcome()">Get started</button>
@@ -5378,6 +5378,12 @@ function init() {
   // Load name from localStorage
   const savedName = loadName();
   if (savedName) state.user.name = savedName;
+
+  // Enter (or "Go" on a phone keyboard) on the name field continues
+  const nameInput = document.getElementById('nameInput');
+  if (nameInput) nameInput.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); completeWelcome(); }
+  });
 
   // Load any in-progress study
   const savedStudy = loadStudy();
