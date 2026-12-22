@@ -1168,6 +1168,27 @@ a.translation-badge:hover { color: var(--accent); }
   color: var(--muted);
   margin-top: 8px;
 }
+/* ─── "We've moved" notice — shown only on the old Vercel address ─── */
+.moved-notice {
+  display: none;
+  background: var(--accent-soft);
+  border: 1px solid var(--accent);
+  border-radius: 18px;
+  padding: 18px 20px;
+  margin-bottom: 16px;
+  font-size: 15px;
+  line-height: 1.55;
+  color: var(--ink);
+}
+.moved-notice.is-shown { display: block; }
+.moved-notice h2 {
+  font-size: 18px;
+  margin: 0 0 6px;
+  color: var(--heading);
+}
+.moved-notice p { margin: 0 0 12px; }
+.moved-notice .btn { display: inline-block; text-decoration: none; }
+
 .backup-note {
   font-size: 14px;
   line-height: 1.55;
@@ -1945,6 +1966,15 @@ a.translation-badge:hover { color: var(--accent); }
 </div>
 
 <main>
+
+  <!-- ─── MOVED NOTICE (only on edge-bible-study.vercel.app) ─── -->
+  <div class="moved-notice" id="movedNotice" role="note">
+    <h2>EDGE has a new home: edge.formed.bible</h2>
+    <p>Your saved studies are kept on this device, at this address. To take them with you:
+      open <strong>My studies → Save a backup file</strong>, then go to edge.formed.bible and choose
+      <strong>Restore from a file</strong>.</p>
+    <a class="btn btn-primary" href="https://edge.formed.bible/">Go to the new site →</a>
+  </div>
 
   <!-- ─── WELCOME ──────────────────────────────────────────── -->
   <section class="screen" id="screen-welcome">
@@ -3834,9 +3864,23 @@ function wizSelectWord(w) {
   const strongs = w.dataset.strongs;
   if (!strongs) return;
   wiz.strongs = strongs;
-  wiz.wordEn = (w.querySelector('.il-gloss')?.textContent || w.textContent || '').trim();
-  if (!wiz.wordEn) wiz.wordEn = (w.querySelector('.il-grk')?.textContent || '').trim();
+  wiz.wordEn = wizCleanWord(w.querySelector('.il-gloss')?.textContent || w.textContent || '');
+  if (!wiz.wordEn) wiz.wordEn = wizCleanWord(w.querySelector('.il-grk')?.textContent || '');
   wizShowO();
+}
+
+// Trim the punctuation a tapped chunk carries from the text around it
+// (“Son, → Son · disciples— → disciples · walk’? → walk) so the wizard
+// shows the word alone. Inner marks (John’s) and a plural possessive's
+// closing ’ (fathers’) are kept.
+function wizCleanWord(t) {
+  t = String(t).trim()
+    .replace(/^[“”"‘(—–\-\s]+/, '')
+    .replace(/[.,;:!?…”")—–\-\s]+$/, '');
+  if (/[^sS]’$/.test(t)) t = t.slice(0, -1).replace(/[.,;:!?…\s]+$/, '');
+  // An opening mark left with nothing closing it ([and your] ‘No) goes too
+  t = t.replace(/‘(?=[^’]*$)/, '').replace(/“(?=[^”]*$)/, '');
+  return t;
 }
 
 async function wizShowO() {
@@ -5375,6 +5419,12 @@ function wireDisplaySheet() {
    INIT
    ============================================================ */
 function init() {
+  // On the old Vercel address, point readers to the new home
+  if (/\.vercel\.app$/i.test(location.hostname)) {
+    const mv = document.getElementById('movedNotice');
+    if (mv) mv.classList.add('is-shown');
+  }
+
   // Load name from localStorage
   const savedName = loadName();
   if (savedName) state.user.name = savedName;
