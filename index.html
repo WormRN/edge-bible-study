@@ -2188,7 +2188,7 @@ a.translation-badge:hover { color: var(--accent); }
 
       <button class="lookup-link" onclick="openWordWizard()">
         <span class="lookup-link-h">🔍 Guided word study</span>
-        <span class="lookup-link-d">Walk the W-O-R-D steps: Word → Original → Range → Decide. Your findings are added to your notes below.</span>
+        <span class="lookup-link-d">Walk the W-O-R-D-S steps: Word → Original → Range → Decide → Sanity-check. Your findings are added to your notes below.</span>
         <span class="lookup-link-arrow">→</span>
       </button>
 
@@ -3803,11 +3803,11 @@ function mountExploreDefine() {
    meanings · D: decide the meaning here. Result is appended to
    the Define notes field.
    ============================================================ */
-const wiz = { step: 'W', strongs: null, wordEn: '', entry: null, mounce: null, thayer: null, lastLine: '' };
+const wiz = { step: 'W', strongs: null, wordEn: '', entry: null, mounce: null, thayer: null, decision: '', lastLine: '' };
 
 function wizStripHtml(current) {
-  const steps = ['W', 'O', 'R', 'D'];
-  const labels = { W: 'Word', O: 'Original', R: 'Range', D: 'Decide' };
+  const steps = ['W', 'O', 'R', 'D', 'S'];
+  const labels = { W: 'Word', O: 'Original', R: 'Range', D: 'Decide', S: 'Sanity' };
   const idx = steps.indexOf(current); // -1 when current === 'done'
   return `<div class="wiz-steps">` + steps.map((s, i) => {
     const cls = (current === 'done') ? 'is-done' : (i === idx ? 'is-on' : (i < idx ? 'is-done' : ''));
@@ -3829,7 +3829,7 @@ function wizFrame(current, title, bodyHtml) {
 function openWordWizard() {
   if (!state.study.text) return;
   wiz.step = 'W'; wiz.strongs = null; wiz.wordEn = '';
-  wiz.entry = null; wiz.mounce = null; wiz.thayer = null; wiz.lastLine = '';
+  wiz.entry = null; wiz.mounce = null; wiz.thayer = null; wiz.decision = ''; wiz.lastLine = '';
   document.getElementById('wizBackdrop').classList.add('is-open');
   document.getElementById('wizBackdrop').setAttribute('aria-hidden', 'false');
   document.body.style.overflow = 'hidden';
@@ -3864,6 +3864,7 @@ function wizSelectWord(w) {
   const strongs = w.dataset.strongs;
   if (!strongs) return;
   wiz.strongs = strongs;
+  wiz.decision = '';
   wiz.wordEn = wizCleanWord(w.querySelector('.il-gloss')?.textContent || w.textContent || '');
   if (!wiz.wordEn) wiz.wordEn = wizCleanWord(w.querySelector('.il-grk')?.textContent || '');
   wizShowO();
@@ -3979,17 +3980,43 @@ function wizShowD() {
     <textarea id="wizDecision" rows="4" placeholder="e.g., Here it means God's favor we didn't earn…"></textarea>
     <div class="btn-row">
       <button class="btn btn-secondary" onclick="wizShowR()">← Back to meanings</button>
+      <button class="btn btn-primary" onclick="wizToSanity()">Sanity-check →</button>
+    </div>
+  `);
+  const ta = document.getElementById('wizDecision');
+  ta.value = wiz.decision;
+  ta.focus();
+  content.scrollTop = 0;
+}
+
+function wizToSanity() {
+  const ta = document.getElementById('wizDecision');
+  const decision = (ta.value || '').trim();
+  if (!decision) { ta.focus(); return; }
+  wiz.decision = decision;
+  wizShowS();
+}
+
+function wizShowS() {
+  wiz.step = 'S';
+  const content = document.getElementById('wizContent');
+  content.innerHTML = wizFrame('S', 'Sanity-check', `
+    <p class="lead">Compare your answer against trusted translations. Good word studies add color to the picture; they never flip the painting upside down.</p>
+    <div class="hint-box" style="margin-bottom:16px;"><strong>Your answer:</strong> ${escapeHtml(wiz.decision)}</div>
+    <div class="tap-note" style="margin-bottom:20px;">
+      ⚠️ <strong>For example, John 15:2.</strong> Some teach that the word translated “takes away” really means “lifts up.” The Greek word can carry either sense — but when trusted translations read “takes away,” a reading that turns the warning into its opposite deserves a second look.
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-secondary" onclick="wizShowD()">← Back to my answer</button>
       <button class="btn btn-primary" onclick="wizFinish()">Add to my notes →</button>
     </div>
   `);
-  document.getElementById('wizDecision').focus();
   content.scrollTop = 0;
 }
 
 function wizFinish() {
-  const ta = document.getElementById('wizDecision');
-  const decision = (ta.value || '').trim();
-  if (!decision) { ta.focus(); return; }
+  const decision = (wiz.decision || '').trim();
+  if (!decision) { wizShowD(); return; }
   const lemma = (wiz.mounce && wiz.mounce.lemma) || (wiz.entry && wiz.entry.lemma) || '';
   const id    = (wiz.entry && wiz.entry.id) || wiz.strongs;
   wiz.lastLine = `“${wiz.wordEn}” — ${lemma} (${id}): ${decision}`;
