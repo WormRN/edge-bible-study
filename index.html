@@ -4918,8 +4918,6 @@ function hebrewEntryHtml(entry) {
 function renderFull(entry, mounce, strongsId, thayer, form) {
   // entry = TBESG/TBESH (Abbott-Smith); mounce = Mounce Concise (Greek only, may be null)
   const parsed = entry ? parseTbesg(entry.raw) : { sections: [], synonyms: '', attribution: '' };
-  const etymology  = parsed.sections.find(s => s.type === 'etymology');
-  const briefGloss = parsed.sections.find(s => s.type === 'paragraph');
   const senses     = parsed.sections.filter(s => s.type === 'sense' || s.type === 'subsense');
 
   // ---- Header: prefer Mounce's lemma/translit when available, else Abbott-Smith ----
@@ -4932,49 +4930,36 @@ function renderFull(entry, mounce, strongsId, thayer, form) {
 
   // ---- Primary definition: Mounce (Greek). If no Mounce (Hebrew), Abbott-Smith is primary. ----
   let primaryHtml, abbottAccordionHtml = '';
+  // Every line of the Abbott-Smith entry, in order (the first line is a heading we show too)
+  const asBody = parsed.sections.map(s => s.type === 'sense' || s.type === 'subsense'
+    ? `<ul class="sense-list"><li class="sense ${s.type === 'subsense' ? 'subsense' : ''}">
+         <span class="marker">${escapeHtml(s.marker)}</span>
+         <span class="content">${s.content}</span>
+       </li></ul>`
+    : `<p class="${s.type === 'etymology' ? 'etymology' : 'brief-gloss'}">${s.content.replace(/^__/, '')}</p>`).join('') +
+    (parsed.synonyms ? `<div class="accord-sub"><strong>Word relationships:</strong> ${parsed.synonyms}</div>` : '');
+  const abbottHtml = entry ? `
+    <details class="accord">
+      <summary>Abbott-Smith (detailed)</summary>
+      <div class="accord-body">${asBody || '<span class="placeholder">No detailed entry.</span>'}</div>
+    </details>` : '';
   if (mounce) {
     primaryHtml = `<p class="brief-gloss">${escapeHtml(mounce.def)}</p>`;
     // Abbott-Smith becomes a collapsed accordion (only if we actually have an entry)
-    if (entry) {
-      const asBody =
-        (etymology ? `<p class="etymology">${etymology.content}</p>` : '') +
-        (briefGloss ? `<p class="brief-gloss">${briefGloss.content}</p>` : '') +
-        (senses.length
-          ? `<ul class="sense-list">${senses.map(s => `
-               <li class="sense ${s.type === 'subsense' ? 'subsense' : ''}">
-                 <span class="marker">${escapeHtml(s.marker)}</span>
-                 <span class="content">${s.content}</span>
-               </li>`).join('')}</ul>` : '') +
-        (parsed.synonyms ? `<div class="accord-sub"><strong>Word relationships:</strong> ${parsed.synonyms}</div>` : '');
-      abbottAccordionHtml = `
-        <details class="accord">
-          <summary>Abbott-Smith (detailed)</summary>
-          <div class="accord-body">${asBody || '<span class="placeholder">No detailed entry.</span>'}</div>
-        </details>`;
-    }
+    if (entry) abbottAccordionHtml = abbottHtml;
   } else if (entry && String(entry.id).startsWith('H')) {
     const heb = hebrewEntryHtml(entry);
     primaryHtml = heb.primary;
     abbottAccordionHtml = heb.more;
   } else {
-    // Greek with no Mounce: Abbott-Smith stays primary, as before
-    primaryHtml =
-      (etymology ? `<p class="etymology">${etymology.content}</p>` : '') +
-      (briefGloss ? `<p class="brief-gloss">${briefGloss.content}</p>` : '') +
-      (senses.length
-        ? `<h3 class="section-h">Meaning</h3>
-           <ul class="sense-list">${senses.map(s => `
-             <li class="sense ${s.type === 'subsense' ? 'subsense' : ''}">
-               <span class="marker">${escapeHtml(s.marker)}</span>
-               <span class="content">${s.content}</span>
-             </li>`).join('')}</ul>` : '');
-    if (parsed.synonyms) {
-      abbottAccordionHtml = `
-        <details class="accord">
-          <summary>Word relationships</summary>
-          <div class="accord-body">${parsed.synonyms}</div>
-        </details>`;
-    }
+    // Greek with no Mounce entry: STEPBible's short meaning first, then Abbott-Smith in full
+    const paras = parsed.sections.filter(s => s.type === 'paragraph');
+    const lead  = paras.find(s => s.content.includes('<strong>')) || (senses.length ? null : paras[0]);
+    primaryHtml = (entry ? `<p class="brief-gloss"><strong>${escapeHtml(entry.gloss)}</strong></p>` : '') +
+      (lead ? `<p class="brief-gloss">${lead.content}</p>` : '') +
+      (!lead && senses.length ? `<ul class="sense-list">${senses.filter(s => s.type === 'sense').slice(0, 4).map(s => `
+        <li class="sense"><span class="marker">${escapeHtml(s.marker)}</span><span class="content">${s.content}</span></li>`).join('')}</ul>` : '');
+    abbottAccordionHtml = abbottHtml;
   }
 
   const pastoralHtml = (entry && entry.pastoral)
@@ -5011,7 +4996,7 @@ function renderFull(entry, mounce, strongsId, thayer, form) {
   // definition was the only unattributed one on the card.
   const primaryLabel = mounce
     ? 'Mounce Concise'
-    : ((id || '').startsWith('H') ? 'STEPBible Hebrew lexicon' : 'Abbott-Smith');
+    : ((id || '').startsWith('H') ? 'STEPBible Hebrew lexicon' : 'STEPBible Greek lexicon');
 
   return `
     <div class="full-card">
