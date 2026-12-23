@@ -4871,6 +4871,50 @@ function parseTbesg(raw) {
   return { sections, synonyms, attribution };
 }
 
+/* STEPBible Hebrew entries (TBESH) are laid out differently from the Greek ones:
+   lines split by <br>, numbered 1) 1a) 1a1). parseTbesg() treats the first line as
+   a header and drops it, so Hebrew gets its own reader. */
+function hebrewLines(raw) {
+  return String(raw || '').split(/<br\s*\/?>/i)
+    .map(t => t.replace(/<\/?ref[^>]*>/gi, '').replace(/^\s*[§#]\s*/, '').trim())
+    .filter((t, i) => t && !(i === 0 && t.startsWith(':'))                 // STEP's sub-meaning label
+      && !/^(n ?[mf]|n ?pr|adj|adv|v|subst|prep|conj)( ?[mf])?\.?$/i.test(t))   // bare grammar tag
+    .map(t => {
+      const m = t.match(/^(\d+(?:[a-z]+\d*)*)\)\s*([\s\S]*)/);
+      return m ? { marker: m[1], level: m[1].match(/\d+|[a-z]+/g).length, content: m[2] }
+               : { marker: '', level: 0, content: t };
+    });
+}
+
+function hebrewListHtml(lines) {
+  return lines.map(l => l.marker
+    ? `<li class="sense ${l.level > 1 ? 'subsense' : ''}"><span class="marker">${l.marker}</span><span class="content">${l.content}</span></li>`
+    : `<li class="sense"><span class="content">${l.content}</span></li>`).join('');
+}
+
+function hebrewEntryHtml(entry) {
+  const lines = hebrewLines(entry.raw);
+  const top = lines.length > 6 ? lines.filter(l => l.level < 2) : lines;
+  const rest = top.length < lines.length ? `
+    <details class="accord">
+      <summary>Full entry</summary>
+      <div class="accord-body"><ul class="sense-list">${hebrewListHtml(lines)}</ul></div>
+    </details>` : '';
+  const also = (entry.also || []).length ? `
+    <details class="accord">
+      <summary>Other words with this number</summary>
+      <div class="accord-body">${entry.also.map(a => `
+        <p class="brief-gloss">${escapeHtml(a.lemma)} (${escapeHtml(a.translit)}): <strong>${escapeHtml(a.gloss)}</strong></p>
+        <ul class="sense-list">${hebrewListHtml(hebrewLines(a.raw).filter(l => l.level < 2))}</ul>`).join('')}</div>
+    </details>` : '';
+  const shared = entry.shared
+    ? '<p class="brief-gloss">More than one person in Scripture has this name. This entry describes one of them.</p>' : '';
+  return {
+    primary: `<p class="brief-gloss"><strong>${escapeHtml(entry.gloss)}</strong></p>${shared}<ul class="sense-list">${hebrewListHtml(top)}</ul>`,
+    more: rest + also
+  };
+}
+
 function renderFull(entry, mounce, strongsId, thayer, form) {
   // entry = TBESG/TBESH (Abbott-Smith); mounce = Mounce Concise (Greek only, may be null)
   const parsed = entry ? parseTbesg(entry.raw) : { sections: [], synonyms: '', attribution: '' };
@@ -4908,8 +4952,12 @@ function renderFull(entry, mounce, strongsId, thayer, form) {
           <div class="accord-body">${asBody || '<span class="placeholder">No detailed entry.</span>'}</div>
         </details>`;
     }
+  } else if (entry && String(entry.id).startsWith('H')) {
+    const heb = hebrewEntryHtml(entry);
+    primaryHtml = heb.primary;
+    abbottAccordionHtml = heb.more;
   } else {
-    // Hebrew (or Greek with no Mounce): Abbott-Smith stays primary, as before
+    // Greek with no Mounce: Abbott-Smith stays primary, as before
     primaryHtml =
       (etymology ? `<p class="etymology">${etymology.content}</p>` : '') +
       (briefGloss ? `<p class="brief-gloss">${briefGloss.content}</p>` : '') +
@@ -4952,6 +5000,8 @@ function renderFull(entry, mounce, strongsId, thayer, form) {
     footerSrc = `Mounce Concise Greek-English Dictionary · © 1993 All Rights Reserved · teknia.com/greek-dictionary · also STEPBible (Abbott-Smith) CC BY 4.0`;
   } else if (mounce) {
     footerSrc = `Mounce Concise Greek-English Dictionary · © 1993 All Rights Reserved · teknia.com/greek-dictionary`;
+  } else if (entry && String(entry.id).startsWith('H')) {
+    footerSrc = `STEPBible.org · Tyndale House Cambridge · CC BY 4.0 · selected and shortened for EDGE`;
   } else {
     footerSrc = `STEPBible · CC BY 4.0 · src: ${parsed.attribution || 'Abbott-Smith'}`;
   }
