@@ -253,7 +253,7 @@ a{color:var(--accent)}
   .panes:not(.read-mode) .mobile-scripture-dock{display:flex;justify-content:space-between;align-items:center;gap:9px;background:var(--paper);padding:6px 12px 6px 17px;border-bottom:1px solid var(--line);color:var(--muted);font-size:13px}
   .mobile-scripture-dock strong{color:var(--ink)}.dock-actions{display:flex;gap:6px}
   .mobile-scripture-dock button{font-size:12px;line-height:1.2;font-weight:650;padding:8px 10px;border:1px solid var(--line);border-radius:7px;color:var(--accent);background:var(--surface)}
-  .mobile-scripture-dock .dock-version{border:0;background:none;font-size:11px;font-weight:750;letter-spacing:.06em}
+  .mobile-scripture-dock .dock-version{margin-left:9px;font-weight:750;letter-spacing:.03em}
   .panes:not(.read-mode) .reading-head,.panes:not(.read-mode) .moved-notice{display:none}
   .panes:not(.read-mode) .reading-inner{padding:10px 19px 16px}.panes:not(.read-mode) .verses{line-height:1.64}.panes:not(.read-mode) .verse{margin-bottom:10px}
   .panes:not(.read-mode) .reading-foot{margin-top:12px;padding:9px 0}
@@ -323,7 +323,7 @@ a{color:var(--accent)}
               <strong>Restore from a file</strong>.</p>
             <a class="action-button" href="https://edge.formed.bible/">Go to the new site →</a>
           </div>
-          <div class="reading-head"><div><div class="eyebrow">SCRIPTURE</div><h1 id="readingTitle"></h1><div id="readingSubtitle" class="reading-subtitle"></div></div><div class="reading-tools"><button class="translation" data-action="translation" aria-haspopup="dialog"><span id="versionBadge">BSB</span><small id="versionNote">Translation</small></button><button class="listen-button" data-action="listen" aria-expanded="false"><span aria-hidden="true">▷</span> Listen</button></div></div>
+          <div class="reading-head"><div><div class="eyebrow">SCRIPTURE</div><h1 id="readingTitle"></h1><div id="readingSubtitle" class="reading-subtitle"></div></div><div class="reading-tools"><button class="translation" data-action="translation" aria-haspopup="dialog"><span id="versionBadge">BSB</span><small>Change version</small></button><button class="listen-button" data-action="listen" aria-expanded="false"><span aria-hidden="true">▷</span> Listen</button></div></div>
           <div id="verses" class="verses" aria-live="off"></div>
           <div class="version-credit" id="versionCredit"></div>
           <div class="reading-foot" id="tapNote"><span class="lexical-dot"></span> <span>Tap any blue word to see the Greek or Hebrew behind it.</span></div>
@@ -370,7 +370,7 @@ const $ = id => document.getElementById(id);
 const state = {
   passage: 'John 3:16-21',   // what the Scripture pane shows
   mode: 'read',              // read | goal | edge
-  trans: 'bsb',              // Read and EDGE; GOAL always shows the BSB
+  trans: 'bsb',              // the version on screen, in every mode
   review: false,
   user: { name: null },
   study: emptyStudy()
@@ -394,7 +394,7 @@ const STORAGE_KEY_QUICK   = 'edge.quick.draft';
 const STORAGE_KEY_ARCHIVE = 'edge.studies.archive';
 
 function emptyQuick() {
-  return { id: null, passage: null, text: null, step: 0, done: {}, quickGod: '', quickPeople: '', quickMe: '', quickRespond: '' };
+  return { id: null, passage: null, translation: 'bsb', text: null, step: 0, done: {}, quickGod: '', quickPeople: '', quickMe: '', quickRespond: '' };
 }
 state.quick = emptyQuick();
 
@@ -980,7 +980,7 @@ function saveWorkspace() {
 
 const draft      = () => state.mode === 'goal' ? state.quick : state.study;
 const saveDraft  = () => state.mode === 'goal' ? saveQuick() : saveStudy();
-const shownTrans = () => state.mode === 'goal' ? 'bsb' : state.trans;
+const shownTrans = () => state.trans;
 
 function setSaveStatus(ok) {
   $('saveStatus').textContent = ok ? 'Saved on this device' : 'Not saved — this browser’s storage is full or turned off';
@@ -1012,13 +1012,13 @@ function openStudyFor(kind) {
   if (saved) loadEntry(saved); else freshStudy(kind);
 }
 function freshStudy(kind) {
-  if (kind === 'goal') { state.quick = { ...emptyQuick(), passage: state.passage }; saveQuick(); }
+  if (kind === 'goal') { state.quick = { ...emptyQuick(), passage: state.passage, translation: state.trans }; saveQuick(); }
   else { state.study = { ...emptyStudy(), text: state.study.text, passage: state.passage, translation: state.trans }; saveStudy(); }
 }
 function loadEntry(e) {
-  const base = { ...(e.data || {}), id: e.id, passage: e.passage, step: e.step || 0, done: { ...(e.done || {}) } };
+  const base = { ...(e.data || {}), id: e.id, passage: e.passage, translation: e.translation || 'bsb', step: e.step || 0, done: { ...(e.done || {}) } };
   if (e.kind === 'goal') { state.quick = { ...emptyQuick(), ...base }; saveQuick(); }
-  else { state.study = { ...emptyStudy(), ...base, text: state.study.text, translation: e.translation || 'bsb' }; saveStudy(); }
+  else { state.study = { ...emptyStudy(), ...base, text: state.study.text }; saveStudy(); }
 }
 
 function setMode(mode) {
@@ -1047,7 +1047,7 @@ function openPassage(ref) {
 function setTranslation(t) {
   if (!TRANSLATIONS[t] || state.trans === t) return;
   state.trans = t;
-  if (state.mode === 'edge') { state.study.translation = t; saveStudy(); }
+  if (state.mode !== 'read') { draft().translation = t; saveDraft(); }
   saveWorkspace();
   loadScripture();
   if (state.mode === 'edge') renderNotebook();
@@ -1062,7 +1062,7 @@ function resumeEntry(id) {
   state.mode = e.kind; state.review = false;
   const live = e.kind === 'goal' ? state.quick : state.study;
   if (live.id !== e.id) loadEntry(loadArchive().find(x => x.id === id));
-  if (e.kind === 'edge') state.trans = state.study.translation || 'bsb';
+  state.trans = TRANSLATIONS[draft().translation] ? draft().translation : 'bsb';
   saveWorkspace();
   closeAllSheets();
   render();
@@ -1094,8 +1094,7 @@ async function loadScripture() {
   const verses = partial ? (p.c1 === p.c2 ? showRef(state.passage).split(':')[1] : showRef(state.passage).replace(p.book.name + ' ', '')) : '';
   $('readingSubtitle').textContent = [verses && ((/–/.test(verses) || p.c1 !== p.c2 ? 'Verses ' : 'Verse ') + verses), preset && preset.topic].filter(Boolean).join(' · ');
   $('versionBadge').textContent = TRANSLATIONS[key].toggle;
-  $('versionNote').textContent = state.mode === 'goal' ? 'About this text' : 'Change version';
-  document.querySelector('.dock-version').textContent = TRANSLATIONS[key].toggle + (state.mode === 'goal' ? '' : ' ▾');
+  document.querySelector('.dock-version').textContent = TRANSLATIONS[key].toggle + ' ▾';
   renderChapterNav(p);
   const stamp = key + '|' + state.passage;
   if ($('verses').dataset.shown === stamp) return;
@@ -1113,6 +1112,7 @@ async function loadScripture() {
     $('versionCredit').innerHTML = TRANSLATIONS[key].linkUrl
       ? `<a href="${escapeAttr(TRANSLATIONS[key].linkUrl)}" target="_blank" rel="noopener">${escapeHtml(TRANSLATIONS[key].label)}</a>` : '';
     $('tapNote').hidden = key === 'blb';
+    if ($('wizBackdrop').open && wiz.step === 'W') wizShowW();
     Audio_.onScripture();
   } catch (err) {
     if (token !== scriptureToken) return;
@@ -1212,10 +1212,14 @@ function questionHtml(s, i, src) {
 
 function translationsHelper() {
   const nt = passageIsNT(state.passage);
+  return versionButtons() + (nt ? '' :
+    '<p class="tap-note">Try the BSB ⇄ BLB buttons above — the Berean Literal Bible keeps the shape of the original language. (The Greek interlinear covers the New Testament.)</p>');
+}
+function versionButtons() {
+  const nt = passageIsNT(state.passage);
   const btns = Object.entries(TRANSLATIONS).filter(([, t]) => t.scope === 'all' || nt)
     .map(([k, t]) => `<button data-trans="${k}" class="${state.trans === k ? 'active' : ''}" aria-pressed="${state.trans === k}">${t.toggle}</button>`).join('');
-  return `<div class="trans-row" role="group" aria-label="Translation view">${btns}</div>` + (nt ? '' :
-    '<p class="tap-note">Try the BSB ⇄ BLB buttons above — the Berean Literal Bible keeps the shape of the original language. (The Greek interlinear covers the New Testament.)</p>');
+  return `<div class="trans-row" role="group" aria-label="Translation view">${btns}</div>`;
 }
 
 function wordsHelper() {
@@ -1336,7 +1340,6 @@ function openPassagePicker() {
 /* ── Translation ─────────────────────────────────────────── */
 const TRANSLATION_NAMES = { bsb: 'Berean Standard Bible', blb: 'Berean Literal Bible', net: 'New English Translation', interlinear: 'Berean Interlinear · Greek (New Testament)' };
 function openTranslationSheet() {
-  if (state.mode === 'goal') { showTextInfo('bsb'); return; }
   const nt = passageIsNT(state.passage);
   sheet('Translation', '', Object.entries(TRANSLATIONS).map(([k, t]) => {
     const off = t.scope === 'nt' && !nt;
@@ -1477,7 +1480,7 @@ function deleteViewedStudy() {
   // If it's also the study currently open, clear the live draft too,
   // otherwise the next autosave would put it straight back.
   if (state.study.id === e.id) { state.study = { ...emptyStudy(), text: state.study.text, passage: state.passage, translation: state.trans }; saveStudy(); }
-  if (state.quick.id === e.id) { state.quick = { ...emptyQuick(), passage: state.passage }; saveQuick(); }
+  if (state.quick.id === e.id) { state.quick = { ...emptyQuick(), passage: state.passage, translation: state.trans }; saveQuick(); }
   deleteArchived(e.id);
   state.review = false;
   renderNotebook();
@@ -1695,7 +1698,7 @@ function wizShowW() {
   const d = state.study.text;
   const content = document.getElementById('wizContent');
   content.innerHTML = wizFrame('W', 'Find the word to study', `
-    <p class="lead">Tap the word you want to understand better.${d.translation === 'blb' ? ' The BLB has no word links, so switch to the BSB, NET, or Greek first.' : ''}</p>
+    <p class="lead">Tap the word you want to understand better.${d.translation === 'blb' ? ' The BLB has no word links, so choose another version here first.' : ''}</p>${versionButtons()}
     <div class="wiz-passage"><div class="verses ${d.isInterlinear ? 'interlinear-text' : ''}" id="wizPassage"></div></div>
   `);
   const el = document.getElementById('wizPassage');
