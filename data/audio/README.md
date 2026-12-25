@@ -3,7 +3,8 @@
 `bsb-hays/{BOOK}.json` — verse start times for the Berean Standard Bible as read by Barry Hays.
 Shape: `{ "chapter": [[verse, startSeconds], …] }`. All 1,189 chapters, 31,086 verses.
 
-**Recordings:** https://openbible.com/audio/hays/ — dedicated to the public domain. Not stored in this repository.
+**Recordings:** dedicated to the public domain; from https://openbible.com/audio/hays/. EDGE plays its own copy from
+https://audio.formed.bible/bsb-hays/ (Cloudflare R2 bucket `edge-audio`). Not stored in this repository.
 
 **Timings:** the `hays` set from the SDA Church App
 (github.com/New-York-Chinese-Seventh-day-Adventist/sda-church-app, Apache License 2.0),

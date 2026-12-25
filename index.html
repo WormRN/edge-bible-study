@@ -1381,7 +1381,7 @@ function openAbout() {
     `<div class="about"><p><strong>Read</strong> is Scripture alone. <strong>GOAL</strong> is a quick, streamlined path — four thoughtful questions, and a great place to start. <strong>EDGE</strong> is a thorough study that walks a passage step by step through 14 guided practices.</p>
     <p><a href="https://bibleworms.org" target="_blank" rel="noopener">Learn the GOAL and EDGE methods at BibleWorms.org →</a></p>
     <h3>A note on privacy</h3><p>Your name and study notes stay on this device only. Nothing you write is sent to a server, shared with your group, or visible to anyone but you. No accounts, no servers, no sharing.</p>
-    <p>If you press Listen, the recording streams from ${escapeHtml(AUDIO.bsb.host)}, so that site can see which chapter is being played, as with any web audio. It never receives your notes.</p>
+    <p>If you press Listen, the recording comes from EDGE's own audio storage at audio.formed.bible, hosted by Cloudflare. No other site is involved, and your notes are never sent.</p>
     <h3>Audio</h3><p>Berean Standard Bible, read by Barry Hays, dedicated to the public domain. Verse timing from the Free Use Bible API project (bible.helloao.org) and the SDA Church App project (Apache License 2.0), adjusted for EDGE.</p>
     <button class="link-button" data-text-info="bsb">About the BSB text</button> <button class="link-button" data-text-info="net">About the NET text</button></div>`);
 }
@@ -2440,10 +2440,9 @@ function escapeAttr(s) {
 const AUDIO = {
   bsb: {
     reader: 'Barry Hays',
-    host: 'OpenBible.com',
     url(book, c) {
       const abbr = { TIT: 'Tts', NAH: 'Nam' }[book.code] || book.code[0] + (/\d/.test(book.code[0]) ? book.code[1] + book.code.slice(2).toLowerCase() : book.code.slice(1).toLowerCase());
-      return `https://openbible.com/audio/hays/BSB_${String(book.idx + 1).padStart(2, '0')}_${abbr}_${String(c).padStart(3, '0')}_H.mp3`;
+      return `https://audio.formed.bible/bsb-hays/BSB_${String(book.idx + 1).padStart(2, '0')}_${abbr}_${String(c).padStart(3, '0')}_H.mp3`;
     },
     timings: book => `/data/audio/bsb-hays/${book.code}.json`
   }
